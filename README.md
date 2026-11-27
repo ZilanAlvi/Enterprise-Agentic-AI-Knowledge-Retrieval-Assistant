@@ -1,112 +1,313 @@
 
 # Enterprise Agentic AI Knowledge Retrieval Assistant
 
-An enterprise-focused, agentic Retrieval-Augmented Generation (RAG) system designed to retrieve information from Kubernetes documentation and generate accurate, context-grounded responses using multi-step AI reasoning.
+A production-oriented, agentic Retrieval-Augmented Generation (RAG) system built with **LangGraph, FastAPI, Qdrant Cloud, and Gemini Embeddings**. Designed to distinguish reliable technical documentation from irrelevant or noisy information through history-aware planning, hybrid retrieval, semantic reranking, and AI safety guardrails.
 
-The system combines hybrid retrieval, semantic reranking, and agentic workflows to deliver reliable technical knowledge assistance.
-
-## Overview
-
-Traditional RAG systems often struggle with complex technical queries that require multiple retrieval steps, contextual understanding, and accurate source selection.
-
-This project addresses these challenges through an agentic retrieval architecture that combines:
-
-- **Agentic RAG:** Multi-step reasoning and retrieval workflows.
-- **Hybrid Search:** Combines semantic and keyword-based retrieval.
-- **Semantic Reranking:** Refines retrieved results based on query relevance.
-- **Context-Aware Generation:** Generates answers grounded in retrieved documentation.
-- **Evaluation Framework:** Measures retrieval and response quality using RAG evaluation metrics.
-
-The system is designed to support technical knowledge discovery across complex Kubernetes documentation.
+The system combines multi-step agentic reasoning, secure LLM orchestration, and enterprise-grade observability to deliver context-grounded answers from complex technical knowledge bases.
 
 ## Key Features
 
-- Agentic question answering with LangGraph.
-- Hybrid retrieval using vector search and BM25.
-- Semantic embeddings using Gemini Embeddings.
-- Vector storage and similarity search with Qdrant.
-- Context reranking using FlashRank.
-- LLM-powered response generation using Groq.
-- Multi-step retrieval and reasoning workflows.
-- Source-grounded responses to reduce unsupported answers.
-- RAG evaluation using Faithfulness, Answer Relevancy, and Context Recall.
+- **Agentic Intelligence:** LangGraph-powered cyclic workflows with multi-step planning, conditional routing, and conversation memory.
+- **AI Safety & Guardrails:** NVIDIA NeMo Guardrails filters off-topic queries, jailbreak attempts, and prompt injection before retrieval, with output safety checks.
+- **LLM Gateway:** Portkey manages LLM requests with primary and fallback Groq API key routing.
+- **Hybrid Enterprise Retrieval:** Qdrant Cloud vector search combined with FlashRank semantic reranking to prioritize relevant technical documentation.
+- **Gemini Embeddings:** Google `gemini-embedding-2-preview` with 3072-dimensional embeddings for semantic document representation.
+- **Local Document Ingestion:** Processes PDF, HTML, TXT, DOCX, and PPTX documents locally without relying on external OCR services.
+- **Conversation Memory:** LangGraph MemorySaver maintains conversational context across interactions.
+- **Observability:** Nested execution traces using Pydantic Logfire and LangSmith across agent nodes and application workflows.
+- **Evaluation Suite:** RAGAS-based evaluation covering six metrics, complemented by custom Tool Correctness evaluation using Jaccard similarity.
+- **Interactive Interfaces:** Streamlit chat application with reasoning-step transparency and a dedicated evaluation dashboard.
 
 ## System Architecture
 
 ```mermaid
 flowchart TD
-    A[User Query] --> B[FastAPI Backend]
-    B --> C[LangGraph Agentic Workflow]
+    A[User] --> B[Streamlit UI]
+    B --> C[FastAPI /query]
 
-    C --> D[Query Processing]
-    D --> E[Hybrid Retrieval]
+    C --> D{NeMo Guardrails}
+    D -->|Blocked| B
+    D -->|Passed| E[LangGraph Workflow]
 
-    E --> F[Semantic Search]
-    E --> G[BM25 Keyword Search]
+    E --> F{Planner Node}
 
-    F --> H[Candidate Documents]
-    G --> H
+    F -->|Conversational| G[Responder Node]
+    F -->|Technical Query| H[Retriever Node]
 
-    H --> I[FlashRank Reranking]
-    I --> J[Relevant Context]
+    H --> I[Qdrant Cloud]
+    I --> J[FlashRank Reranker]
+    J --> G
 
-    J --> K[LLM Response Generation]
-    K --> L[Groq Inference]
+    G --> K[Portkey LLM Gateway]
+    K --> L[Groq Llama 3.3 70B]
 
-    L --> M[Grounded Answer]
-    M --> N[User Response with Sources]
+    L --> M[Response + Sources]
+    M --> N[Output Guardrails]
+    N --> B
+
+    G -.-> O[(LangGraph MemorySaver)]
+    O -.-> F
+```
+
+## Agentic Workflow
+
+### 1. Input Validation & Guardrails
+
+Incoming queries pass through NVIDIA NeMo Guardrails before entering the retrieval workflow.
+
+The guardrails layer filters:
+- Off-topic queries.
+- Jailbreak attempts.
+- Prompt injection attempts.
+- Unsafe or inappropriate inputs.
+
+Output checks provide an additional safety layer before responses are returned.
+
+### 2. History-Aware Planning
+
+The LangGraph Planner Node determines the appropriate execution path based on the user's query and conversation context.
+
+- **Conversational queries:** Routed directly to the Responder Node.
+- **Technical queries:** Routed to the Retriever Node for knowledge-grounded retrieval.
+
+LangGraph MemorySaver maintains conversation state to support context-aware interactions.
+
+### 3. Enterprise Document Retrieval
+
+The Retriever Node searches the indexed knowledge base using Gemini embeddings and Qdrant Cloud.
+
+The system is designed to distinguish relevant technical documentation (True Data) from irrelevant or noisy content.
+
+### 4. Semantic Reranking
+
+Retrieved candidates are passed through FlashRank, a locally executed reranking component.
+
+It reorders retrieved documents according to their relevance to the original query, helping prioritize useful technical context before generation.
+
+### 5. Context-Grounded Response Generation
+
+The Responder Node uses retrieved context and conversation history to construct responses.
+
+LLM requests are routed through Portkey, with Groq's Llama 3.3 70B serving as the primary reasoning engine and fallback API key routing for resilience.
+
+### 6. Response Delivery & Memory
+
+The generated response passes through output guardrails and is returned to the Streamlit interface.
+
+Conversation state is maintained through LangGraph MemorySaver.
+
+## Project Structure
+
+```text
+├── app/
+│   ├── agents/
+│   │   └── nodes/
+│   │       ├── planner.py
+│   │       ├── retriever.py
+│   │       └── responder.py
+│   │
+│   ├── gateway/
+│   │   └── # Portkey LLM gateway and fallback routing
+│   │
+│   ├── guardrails/
+│   │   └── # NeMo Guardrails input/output filtering
+│   │
+│   ├── ingestion/
+│   │   ├── chunking/
+│   │   │   └── # Paragraph-based text splitter
+│   │   ├── loaders/
+│   │   │   └── # PDF, HTML, TXT, DOCX, PPTX loaders
+│   │   └── processor.py
+│   │
+│   ├── services/
+│   │   └── retrieval/
+│   │       └── # Gemini embeddings, Qdrant, FlashRank
+│   │
+│   ├── config.py
+│   └── main.py
+│
+├── evals/
+│   ├── # RAGAS evaluation pipeline
+│   └── # Streamlit evaluation dashboard
+│
+├── ui/
+│   └── # Streamlit conversational interface
+│
+├── processed_data/
+│   └── # Generated parsed and chunked document data
+│
+├── docs/
+│   ├── 01_SYSTEM_OVERVIEW.md
+│   ├── 02_INGESTION_ENGINE.md
+│   ├── 03_NODE_INTELLIGENCE.md
+│   ├── 04_TRACING_AND_OBSERVABILITY.md
+│   ├── 05_ENVIRONMENT_VARIABLES.md
+│   ├── 06_KNOWN_GOTCHAS.md
+│   ├── 07_FLASHRANK_RERANKING.md
+│   ├── 08_GUARDRAILS.md
+│   ├── 09_LLM_GATEWAY.md
+│   ├── 10_EVALS.md
+│   └── 11_EVALS_PIPELINE.md
+│
+├── DATA/
+│   └── # Sample True Data and Noisy Data datasets
+│
+└── requirements.txt
 ```
 
 ## Technology Stack
 
-| Component | Technology |
+| Layer | Technology |
 |---|---|
-| Language | Python |
-| Backend | FastAPI |
-| Agentic Workflow | LangGraph |
-| LLM Orchestration | LangChain |
-| Vector Database | Qdrant |
-| Embeddings | Google Gemini Embeddings |
-| Keyword Retrieval | BM25 |
-| Reranking | FlashRank |
-| LLM Inference | Groq |
-| Retrieval Architecture | Hybrid RAG |
-| Evaluation | RAGAS |
+| Programming Language | Python |
+| Backend API | FastAPI |
+| Workflow Orchestration | LangChain + LangGraph |
+| Reasoning Model | Groq Llama 3.3 70B |
+| LLM Gateway | Portkey |
+| AI Guardrails | NVIDIA NeMo Guardrails |
+| Vector Database | Qdrant Cloud |
+| Embeddings | Gemini Embedding 2 Preview |
+| Embedding Dimensions | 3072 |
+| Semantic Reranking | FlashRank |
+| Document Parsing | pypdf, pdfplumber, HTML, TXT, DOCX, PPTX |
+| Conversation Memory | LangGraph MemorySaver |
+| Observability | Pydantic Logfire + LangSmith |
+| Evaluation | RAGAS + Custom Tool Correctness |
+| Frontend | Streamlit |
 
-## Retrieval Pipeline
+## Getting Started
 
-### 1. Query Processing
+### Prerequisites
 
-The user submits a natural-language question. The agentic workflow processes the query and determines the retrieval steps required to answer it.
+- Python 3.10+
+- Qdrant Cloud account and API key
+- Groq API key
+- Portkey API key
+- Google Gemini API key
+- Pydantic Logfire token (optional for observability)
+- LangSmith API key (optional for tracing)
 
-### 2. Hybrid Retrieval
+### 1. Clone the Repository
 
-The retrieval layer combines two complementary approaches:
+```powershell
+git clone <YOUR_REPOSITORY_URL>
+cd Enterprise-Agentic-AI-Knowledge-Retrieval-Assistant
+```
 
-- **Semantic Retrieval:** Uses Gemini Embeddings to retrieve conceptually relevant documents from Qdrant.
-- **Keyword Retrieval:** Uses BM25 to identify documents matching important technical terms.
+### 2. Create a Virtual Environment
 
-Combining both approaches improves retrieval coverage for technical queries, where exact terminology and semantic meaning are both important.
+```powershell
+python -m venv tenvv
+.\tenvv\Scripts\activate
 
-### 3. Context Reranking
+pip install -r requirements.txt
+```
 
-Retrieved candidates are passed through FlashRank to reorder documents according to their relevance to the original query.
+### 3. Configure Environment Variables
 
-This helps prioritize the most useful context before generation.
+Create a `.env` file in the project root.
 
-### 4. Agentic Response Generation
+```env
+# Groq Reasoning Engine
+GROQ_API_KEY=""
+GROQ_FALLBACK_API_KEY=""
 
-LangGraph orchestrates the retrieval and response-generation workflow.
+# Portkey LLM Gateway
+PORTKEY_API_KEY=""
 
-The retrieved context is passed to an LLM through Groq inference to generate a concise, context-grounded response.
+# Qdrant Cloud
+QDRANT_API_KEY=""
+QDRANT_CLUSTER_ENDPOINT=""
 
-### 5. Source-Grounded Answers
+# Gemini Embeddings
+GEMINI_API_KEY=""
 
-The system uses retrieved documentation as the basis for answering questions, helping users trace generated responses back to relevant technical knowledge.
+# Pydantic Logfire
+LOGFIRE_TOKEN=""
 
-## RAG Evaluation
+# LangSmith Observability
+LANGSMITH_TRACING=true
+LANGSMITH_ENDPOINT="https://api.smith.langchain.com"
+LANGSMITH_API_KEY=""
+LANGSMITH_PROJECT=""
 
-The system was evaluated using three RAG quality metrics.
+# Streamlit UI → FastAPI
+BACKEND_URL="http://localhost:8000"
+
+# Evaluation Judge Model
+JUDGE_GROQ=""
+```
+
+Never commit API keys or other sensitive credentials to version control.
+
+### 4. Run Document Ingestion
+
+The ingestion pipeline parses documents, generates chunks, stores processed metadata, and indexes document embeddings in Qdrant Cloud.
+
+```powershell
+python -m app.ingestion.processor DATA --wipe
+```
+
+**Important:**
+- `--wipe` drops and recreates the existing Qdrant collection before indexing.
+- Omit `--wipe` to append documents to an existing collection.
+
+The ingestion pipeline supports:
+
+- PDF
+- HTML
+- TXT
+- DOCX
+- PPTX
+
+Document parsing and chunking are performed locally.
+
+### 5. Launch the Application
+
+Open two separate terminals.
+
+**Terminal 1 — FastAPI Backend**
+
+```powershell
+uvicorn app.main:app --reload --port 8000
+```
+
+**Terminal 2 — Streamlit Chat Interface**
+
+```powershell
+streamlit run ui/app.py
+```
+
+The FastAPI Swagger documentation is available at:
+
+```text
+http://localhost:8000/docs
+```
+
+### 6. Run the Evaluation Suite
+
+Start the FastAPI backend first, then launch the evaluation dashboard:
+
+```powershell
+streamlit run evals/app.py
+```
+
+The evaluation application provides a dedicated interface for assessing retrieval and generation quality using RAGAS and custom evaluation metrics.
+
+## Evaluation Framework
+
+The project includes a RAGAS-powered evaluation pipeline with six evaluation metrics and a custom Tool Correctness metric based on Jaccard similarity.
+
+The evaluation suite is designed to assess:
+
+- Faithfulness of generated responses.
+- Relevance of answers to user queries.
+- Retrieval coverage and contextual relevance.
+- Quality of retrieved context.
+- Overall RAG response quality.
+- Tool correctness through custom Jaccard-based evaluation.
+
+### Reported Evaluation Results
 
 | Metric | Score |
 |---|---:|
@@ -114,97 +315,62 @@ The system was evaluated using three RAG quality metrics.
 | Answer Relevancy | 0.86 |
 | Context Recall | 0.77 |
 
-### Metric Interpretation
+These are the reported scores for the evaluated dataset. Results may vary depending on the evaluation samples, model configuration, and retrieval settings.
 
-- **Faithfulness (0.85):** Measures how consistently generated answers are supported by the retrieved context.
-- **Answer Relevancy (0.86):** Measures how relevant generated responses are to the original questions.
-- **Context Recall (0.77):** Measures how effectively the retrieval system captures the relevant information required to answer questions.
+## Observability & Monitoring
 
-These scores represent the reported evaluation results and should be interpreted in the context of the evaluation dataset and methodology.
+The application integrates two observability platforms:
 
-## Project Workflow
+**Pydantic Logfire**
+- Nested execution traces.
+- Agent-node execution visibility.
+- Application-level observability.
+- Debugging and execution analysis.
 
-1. User submits a technical question.
-2. FastAPI receives and processes the request.
-3. LangGraph orchestrates the agentic workflow.
-4. Hybrid retrieval searches the Kubernetes knowledge base.
-5. FlashRank reranks retrieved documents.
-6. Relevant context is passed to the LLM.
-7. Groq generates a context-grounded response.
-8. The system returns the answer with supporting sources.
+**LangSmith**
+- LangGraph workflow tracing.
+- LLM call monitoring.
+- Agent execution inspection.
+- Retrieval and generation debugging.
 
-## Getting Started
+Together, they provide visibility across the agentic execution pipeline.
 
-### Prerequisites
+## Documentation
 
-- Python 3.10+
-- Qdrant instance
-- Groq API key
-- Google Gemini API key
-- Required environment variables
+The repository includes 11 technical guides covering architecture, implementation, and operational details.
 
-### Installation
-
-```bash
-git clone <YOUR_REPOSITORY_URL>
-cd Enterprise-Agentic-AI-Knowledge-Retrieval-Assistant
-
-python -m venv venv
-
-# Linux / macOS
-source venv/bin/activate
-
-# Windows
-venv\Scripts\activate
-
-pip install -r requirements.txt
-```
-
-### Environment Configuration
-
-Create a `.env` file:
-
-```env
-GROQ_API_KEY=your_groq_api_key
-GOOGLE_API_KEY=your_google_api_key
-
-QDRANT_URL=your_qdrant_url
-QDRANT_API_KEY=your_qdrant_api_key
-```
-
-Configure the environment variables according to your deployment setup.
-
-### Run the Application
-
-```bash
-uvicorn app.main:app --reload
-```
-
-The API documentation can be accessed at:
-
-```text
-http://localhost:8000/docs
-```
-
-> Note: Adjust the application entry point and environment variables to match your actual repository structure.
+| # | Documentation | Description |
+|---|---|---|
+| 01 | [System Overview](docs/01_SYSTEM_OVERVIEW.md) | Architecture and end-to-end workflow |
+| 02 | [Ingestion Engine](docs/02_INGESTION_ENGINE.md) | Document parsing, chunking, and indexing |
+| 03 | [Node Intelligence](docs/03_NODE_INTELLIGENCE.md) | Planner, Retriever, and Responder nodes |
+| 04 | [Observability](docs/04_TRACING_AND_OBSERVABILITY.md) | Logfire and LangSmith tracing |
+| 05 | [Environment Variables](docs/05_ENVIRONMENT_VARIABLES.md) | Configuration reference |
+| 06 | [Known Gotchas](docs/06_KNOWN_GOTCHAS.md) | Architectural decisions and known issues |
+| 07 | [FlashRank Reranking](docs/07_FLASHRANK_RERANKING.md) | Local semantic reranking |
+| 08 | [Guardrails](docs/08_GUARDRAILS.md) | NeMo Guardrails implementation |
+| 09 | [LLM Gateway](docs/09_LLM_GATEWAY.md) | Portkey routing and fallback configuration |
+| 10 | [Evaluations](docs/10_EVALS.md) | RAGAS metrics and evaluation considerations |
+| 11 | [Evaluation Pipeline](docs/11_EVALS_PIPELINE.md) | Evaluation workflow and Streamlit dashboard |
 
 ## Use Cases
 
-- Kubernetes documentation question answering.
-- Technical knowledge discovery.
-- Infrastructure and DevOps troubleshooting assistance.
-- Context-aware enterprise documentation search.
-- Retrieval-augmented technical support systems.
+- Enterprise technical knowledge assistants.
+- Kubernetes and infrastructure documentation search.
+- Technical troubleshooting and knowledge discovery.
+- Context-aware enterprise support systems.
+- Reliable retrieval from large documentation collections.
+- AI-powered internal knowledge management.
 
 ## Future Improvements
 
-- Query decomposition for complex multi-part questions.
-- Advanced agent routing and retrieval strategies.
-- Improved citation verification.
-- Expanded document format support.
-- Comprehensive benchmarking across retrieval and generation models.
-- Production deployment with monitoring and observability.
+- Advanced query decomposition and multi-query retrieval.
+- Adaptive retrieval strategies based on query complexity.
+- Improved citation validation and source attribution.
+- Expanded document ingestion and multimodal support.
+- Automated retrieval benchmarking and regression testing.
+- Production deployment with distributed monitoring and scaling.
 
-## Acknowledgements
+---
 
-Built using the LangChain, LangGraph, Qdrant, Google Gemini, FlashRank, and Groq ecosystems.
+**Built for scalable, secure, and context-aware enterprise knowledge retrieval.**
